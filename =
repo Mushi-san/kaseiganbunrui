@@ -1,0 +1,1945 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>マグマ・ロック・ラボ｜中1理科・火成岩と鉱物シミュレーター</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+JP:wght@400;500;700;800&display=swap');
+
+    body {
+      font-family: 'Noto Sans JP', 'Inter', sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* カスタムレンジスライダー */
+    input[type="range"].lab-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 10px;
+      border-radius: 9999px;
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"].lab-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 24px;
+      height: 24px;
+      border-radius: 9999px;
+      background: #ffffff;
+      border: 3px solid #1d4ed8;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.25);
+      cursor: pointer;
+      transition: transform 0.15s ease;
+    }
+
+    input[type="range"].lab-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.08);
+    }
+
+    input[type="range"].lab-slider::-moz-range-thumb {
+      width: 24px;
+      height: 24px;
+      border-radius: 9999px;
+      background: #ffffff;
+      border: 3px solid #1d4ed8;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.25);
+      cursor: pointer;
+      transition: transform 0.15s ease;
+    }
+
+    .fade-in {
+      animation: fadeIn 0.22s ease-out;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-slate-50 text-slate-900">
+
+  <!-- ヘッダー -->
+  <header class="bg-slate-900 text-white border-b border-slate-800 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-orange-500 to-rose-600 flex items-center justify-center font-extrabold text-lg shadow">
+          M
+        </div>
+        <div>
+          <h1 class="text-base sm:text-xl font-extrabold tracking-tight leading-tight">
+            マグマ・ロック・ラボ
+          </h1>
+          <p class="text-[11px] sm:text-xs text-slate-300">
+            中1地学｜火成岩のでき方・分類・鉱物分析シミュレーター
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <!-- 岩石図鑑ボタン -->
+        <button id="btnOpenEncyclopedia" type="button" class="flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-600 px-3 py-2 rounded-xl text-xs sm:text-sm font-bold transition">
+          <span>岩石図鑑</span>
+          <span id="encyclopediaProgressBadge" class="bg-amber-400 text-slate-950 px-1.5 py-0.5 rounded text-xs font-extrabold">0 / 6</span>
+        </button>
+
+        <!-- ミッション選択ボタン -->
+        <button id="btnOpenMissionModal" type="button" class="flex items-center gap-1.5 bg-blue-600 hover:bg-blue-500 px-3 py-2 rounded-xl text-xs sm:text-sm font-bold shadow transition">
+          <span>ミッション一覧</span>
+          <span id="missionProgressBadge" class="bg-white/20 px-1.5 py-0.5 rounded text-xs">1/5</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 現在のミッション・ガイドバナー -->
+  <section class="bg-blue-50 border-b border-blue-200 px-3 sm:px-6 py-2.5">
+    <div class="max-w-7xl mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+      <div class="flex items-start sm:items-center gap-2.5">
+        <span id="activeMissionTag" class="shrink-0 bg-blue-600 text-white text-xs font-bold px-2.5 py-1 rounded-lg">MISSION 1</span>
+        <div>
+          <p id="activeMissionTitle" class="text-sm sm:text-base font-bold text-slate-900">
+            地下深くでマグマをゆっくり冷やして、結晶が大きく育った岩石をつくろう
+          </p>
+          <p id="activeMissionHint" class="text-xs text-slate-600 mt-0.5">
+            ヒント：左の「冷える場所」を「地下深く（徐冷）」に合わせて、「マグマを冷やして岩石をつくる！」を押そう。
+          </p>
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center gap-2 self-end sm:self-center shrink-0">
+        <button id="btnMysterySample" type="button" class="hidden bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold px-3 py-1.5 rounded-lg shadow transition">
+          謎の岩石サンプルを見る
+        </button>
+        <button id="btnStartFinalQuiz" type="button" class="hidden bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-3.5 py-1.5 rounded-lg shadow transition">
+          Mission 5：総まとめ10問クイズに挑戦！
+        </button>
+        <button id="btnRetakeQuiz" type="button" class="hidden bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold px-3 py-1.5 rounded-lg shadow transition">
+          チェッククイズに挑戦
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- メインコンテンツ（2カラム構成） -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-4 grid grid-cols-1 lg:grid-cols-12 gap-4">
+
+    <!-- 左カラム：マグマ生成コントロール＆火山断面シミュレーション -->
+    <section class="lg:col-span-6 flex flex-col gap-4">
+
+      <!-- 2軸操作パネル -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5">
+        <div class="flex items-center justify-between gap-2 mb-3">
+          <h2 class="text-base sm:text-lg font-extrabold text-slate-900">
+            1. マグマの条件を操作する（2つの独立した軸）
+          </h2>
+          <span class="text-[11px] font-bold bg-slate-100 text-slate-600 px-2.5 py-1 rounded-full">
+            因果関係を実験しよう
+          </span>
+        </div>
+
+        <!-- 軸1：冷える場所・冷却速度 -->
+        <div class="mb-4 p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+          <div class="flex items-center justify-between gap-2 mb-1.5">
+            <label for="coolingSlider" class="text-xs sm:text-sm font-extrabold text-slate-800">
+              軸1：冷える場所・冷却速度
+            </label>
+            <span id="coolingReadout" class="text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-800">
+              地表付近（急冷・数日〜数週間）
+            </span>
+          </div>
+          <input
+            id="coolingSlider"
+            type="range"
+            min="0"
+            max="100"
+            value="15"
+            class="lab-slider bg-gradient-to-r from-sky-400 via-amber-300 to-indigo-700"
+          />
+          <div class="flex justify-between text-[11px] font-bold text-slate-500 mt-1.5">
+            <span>地表付近（急冷 → 火山岩）</span>
+            <span>地下深く（徐冷 → 深成岩）</span>
+          </div>
+          <p id="coolingEffectNote" class="text-xs text-slate-600 mt-2">
+            急に冷えるため、大きな結晶に育つ時間が少なく、細かい粒やガラス質の「石基」が多くなります。
+          </p>
+        </div>
+
+        <!-- 軸2：マグマの成分（無色鉱物・有色鉱物の割合） -->
+        <div class="mb-4 p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+          <div class="flex items-center justify-between gap-2 mb-1.5">
+            <label for="compositionSlider" class="text-xs sm:text-sm font-extrabold text-slate-800">
+              軸2：マグマの成分（無色鉱物 ⇄ 有色鉱物）
+            </label>
+            <span id="compositionReadout" class="text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900">
+              無色鉱物 多め（白っぽい）
+            </span>
+          </div>
+          <input
+            id="compositionSlider"
+            type="range"
+            min="0"
+            max="100"
+            value="20"
+            class="lab-slider bg-gradient-to-r from-stone-200 via-slate-400 to-zinc-800"
+          />
+          <div class="flex justify-between text-[11px] font-bold text-slate-500 mt-1.5">
+            <span>無色鉱物が多い（白っぽい）</span>
+            <span>中間</span>
+            <span>有色鉱物が多い（黒っぽい）</span>
+          </div>
+          <p id="compositionEffectNote" class="text-xs text-slate-600 mt-2">
+            セキエイ・チョウセキなどの無色鉱物の割合が高く、全体的に白っぽい岩石になりやすい成分です。
+          </p>
+        </div>
+
+        <!-- 生成アクションボタン -->
+        <div class="flex flex-col sm:flex-row gap-2.5">
+          <button
+            id="btnCoolMagma"
+            type="button"
+            class="flex-1 bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-500 hover:to-amber-500 text-white font-extrabold py-3 px-4 rounded-xl shadow transition text-sm sm:text-base"
+          >
+            マグマを冷やして岩石をつくる！
+          </button>
+          <button
+            id="btnResetLab"
+            type="button"
+            class="bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold py-3 px-4 rounded-xl transition text-xs sm:text-sm shrink-0"
+          >
+            条件リセット
+          </button>
+        </div>
+      </div>
+
+      <!-- 火山断面シミュレーションCanvas -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 flex-1 flex flex-col">
+        <div class="flex items-center justify-between gap-2 mb-2">
+          <h3 class="text-sm sm:text-base font-extrabold text-slate-900">
+            2. 地殻・火山断面シミュレーション
+          </h3>
+          <span id="depthBadge" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-orange-100 text-orange-800">
+            生成位置：地表〜浅部
+          </span>
+        </div>
+        <div class="relative w-full h-64 sm:h-72 rounded-xl overflow-hidden border border-slate-300 bg-slate-900">
+          <canvas id="crossSectionCanvas"></canvas>
+        </div>
+        <p class="text-[11px] text-slate-500 mt-2">
+          ※教育用モデルです。実際の地下ではマグマだまりの深さや温度勾配、噴火様式によって多様な岩石が形成されます。
+        </p>
+      </div>
+    </section>
+
+    <!-- 右カラム：生成された岩石の鑑定＆3モード観察（模式図ルーペ / 実物標本 / 薄片スライド） -->
+    <section class="lg:col-span-6 flex flex-col gap-4">
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 flex-1 flex flex-col">
+
+        <!-- 岩石名＆分類ヘッダー -->
+        <div class="flex flex-wrap items-start justify-between gap-2 pb-3 border-b border-slate-200">
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <span id="rockGroupBadge" class="text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-800">
+                火山岩
+              </span>
+              <span id="rockTextureBadge" class="text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-800">
+                斑状組織
+              </span>
+              <span id="rockToneBadge" class="text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-stone-200 text-stone-800">
+                白っぽい色合い
+              </span>
+            </div>
+            <h2 id="rockNameHeading" class="text-xl sm:text-2xl font-extrabold text-slate-900 mt-1.5">
+              流紋岩（りゅうもんがん）
+            </h2>
+          </div>
+          <div class="text-right">
+            <span class="block text-[11px] font-bold text-slate-400">現在の観察状態</span>
+            <span id="rockStatusLabel" class="text-xs font-extrabold text-emerald-700">生成・鑑定済み</span>
+          </div>
+        </div>
+
+        <!-- 3モード切り替えタブ -->
+        <div class="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-xl mt-3">
+          <button
+            id="tabLoupe"
+            type="button"
+            class="py-2 px-2 rounded-lg text-xs sm:text-sm font-extrabold bg-white text-slate-900 shadow-sm transition"
+          >
+            模式図ルーペ
+          </button>
+          <button
+            id="tabSpecimen"
+            type="button"
+            class="py-2 px-2 rounded-lg text-xs sm:text-sm font-bold text-slate-600 hover:text-slate-900 transition"
+          >
+            実物標本写真
+          </button>
+        </div>
+
+        <!-- ビュー1：模式図ルーペ -->
+        <div id="viewLoupe" class="mt-3 fade-in">
+          <div class="relative w-full h-64 sm:h-72 rounded-2xl overflow-hidden border border-slate-300 bg-slate-950">
+            <canvas id="loupeCanvas"></canvas>
+          </div>
+          <p class="text-[11px] text-slate-500 mt-1.5">
+            ルーペの中の鉱物（粒・結晶）をタップすると、鉱物名と特徴を確認できます。
+          </p>
+
+          <!-- 選択中の鉱物インフォカード -->
+          <div id="mineralDetailCard" class="mt-2.5 p-3 rounded-xl bg-amber-50/80 border border-amber-200">
+            <div class="flex items-center justify-between gap-2">
+              <span id="mineralNameTitle" class="text-sm font-extrabold text-slate-900">
+                セキエイ（石英）
+              </span>
+              <span id="mineralTypeTag" class="text-[11px] font-extrabold px-2 py-0.5 rounded bg-white border border-amber-300 text-amber-900">
+                無色鉱物
+              </span>
+            </div>
+            <p id="mineralDescText" class="text-xs text-slate-700 mt-1 leading-relaxed">
+              無色や白色でガラスのような光沢があり、決まった割れ方（へき開）がなく不規則に割れます。
+            </p>
+          </div>
+        </div>
+
+        <!-- ビュー2：実物標本写真（添付された6種類の標本写真） -->
+        <div id="viewSpecimen" class="hidden mt-3 fade-in">
+          <div class="rounded-2xl overflow-hidden border border-slate-300 bg-white">
+            <div class="relative w-full h-64 sm:h-72 flex items-center justify-center bg-white">
+              <img
+                id="specimenImg"
+                src=""
+                alt="火成岩の実物標本写真"
+                class="w-full h-full object-contain"
+              />
+              <canvas id="specimenFallbackCanvas" class="hidden w-full h-full"></canvas>
+            </div>
+            <div class="bg-slate-800 text-slate-200 px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+              <span id="specimenCaption" class="font-bold">実物標本写真（スケール付き標本）</span>
+              <label class="cursor-pointer underline text-sky-300 hover:text-sky-200 font-bold">
+                別の手元写真に差し替え
+                <input id="specimenUploadInput" type="file" accept="image/*" class="hidden" />
+              </label>
+            </div>
+          </div>
+          <p id="specimenObservationNote" class="text-xs text-slate-700 bg-slate-50 border border-slate-200 rounded-xl p-3 mt-2.5">
+            肉眼やルーペで見たときの粒の大きさや色合いの違いに注目しましょう。
+          </p>
+        </div>
+
+        <!-- 岩石の解説サマリー -->
+        <div class="mt-3 pt-3 border-t border-slate-200">
+          <h3 class="text-xs font-extrabold text-slate-500 uppercase tracking-wider mb-1">
+            この岩石のでき方と特徴
+          </h3>
+          <p id="rockSummaryText" class="text-xs sm:text-sm text-slate-700 leading-relaxed">
+            地表や火口付近でマグマが急に冷えてできた火山岩で、無色鉱物を多く含むため白っぽい色合いになります。
+          </p>
+          <div id="rockMineralsTags" class="flex flex-wrap gap-1.5 mt-2.5"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- トースト通知 -->
+  <div id="toastBanner" class="hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white text-xs sm:text-sm font-bold px-4 py-2.5 rounded-full shadow-xl border border-slate-700 fade-in">
+    通知メッセージ
+  </div>
+
+  <!-- モーダル①：チェックポイントクイズ＆Mission 5（10問クイズ） -->
+  <div id="quizModal" class="hidden fixed inset-0 z-40 bg-slate-950/65 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 fade-in">
+      <div class="flex items-center justify-between gap-2 border-b border-slate-200 pb-3">
+        <div>
+          <span id="quizStepIndicator" class="text-xs font-extrabold text-blue-600">問題 1 / 1</span>
+          <h3 id="quizModalHeader" class="text-lg sm:text-xl font-extrabold text-slate-900">
+            観察のまとめクイズ
+          </h3>
+        </div>
+        <button id="btnCloseQuizModal" type="button" class="text-slate-400 hover:text-slate-700 text-xl font-bold px-2 py-1 rounded-lg">
+          ✕
+        </button>
+      </div>
+
+      <p id="quizContextNote" class="text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2 mt-3">
+        観察の振り返り
+      </p>
+
+      <p id="quizQuestionText" class="text-sm sm:text-base font-extrabold text-slate-900 mt-3 leading-relaxed">
+        問題文がここに表示されます。
+      </p>
+
+      <div id="quizOptionsContainer" class="mt-3 space-y-2"></div>
+
+      <!-- フィードバック（ヒント／正解解説） -->
+      <div id="quizFeedbackBox" class="hidden mt-4 p-3.5 rounded-xl border text-sm">
+        <p id="quizFeedbackTitle" class="font-extrabold mb-1"></p>
+        <p id="quizFeedbackExplanation" class="text-xs sm:text-sm leading-relaxed"></p>
+      </div>
+
+      <div class="mt-5 flex justify-end">
+        <button
+          id="btnQuizNext"
+          type="button"
+          class="hidden bg-blue-600 hover:bg-blue-500 text-white font-extrabold text-xs sm:text-sm px-5 py-2.5 rounded-xl shadow transition"
+        >
+          つぎへ →
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- モーダル②：岩石図鑑（6種類の分類表） -->
+  <div id="encyclopediaModal" class="hidden fixed inset-0 z-40 bg-slate-950/65 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-5xl w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 fade-in">
+      <div class="flex items-center justify-between gap-2 border-b border-slate-200 pb-3">
+        <div>
+          <h3 class="text-lg sm:text-xl font-extrabold text-slate-900">
+            火成岩6種類 分類図鑑（冷え方 × 成分）
+          </h3>
+          <p class="text-xs text-slate-600 mt-0.5">
+            カードをクリックすると、その条件をシミュレーターにセットして観察できます。
+          </p>
+        </div>
+        <button id="btnCloseEncyclopediaModal" type="button" class="text-slate-400 hover:text-slate-700 text-xl font-bold px-2 py-1 rounded-lg">
+          ✕
+        </button>
+      </div>
+
+      <div id="encyclopediaGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 mt-4"></div>
+    </div>
+  </div>
+
+  <!-- モーダル③：ミッション一覧 -->
+  <div id="missionModal" class="hidden fixed inset-0 z-40 bg-slate-950/65 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 fade-in">
+      <div class="flex items-center justify-between gap-2 border-b border-slate-200 pb-3">
+        <div>
+          <h3 class="text-lg sm:text-xl font-extrabold text-slate-900">
+            ミッション一覧（全5ステージ）
+          </h3>
+          <p class="text-xs text-slate-600 mt-0.5">
+            実験と観察で概念をつかみ、節目のクイズで用語を定着させましょう。
+          </p>
+        </div>
+        <button id="btnCloseMissionModal" type="button" class="text-slate-400 hover:text-slate-700 text-xl font-bold px-2 py-1 rounded-lg">
+          ✕
+        </button>
+      </div>
+
+      <div id="missionListContainer" class="space-y-2.5 mt-4"></div>
+    </div>
+  </div>
+
+  <!-- モーダル④：謎の岩石サンプル資料（Mission 4用） -->
+  <div id="mysteryModal" class="hidden fixed inset-0 z-40 bg-slate-950/65 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-xl w-full p-5 sm:p-6 fade-in">
+      <div class="flex items-center justify-between gap-2 border-b border-slate-200 pb-3">
+        <span class="text-xs font-extrabold px-2.5 py-1 rounded-lg bg-purple-100 text-purple-800">
+          MISSION 4 観察メモ
+        </span>
+        <button id="btnCloseMysteryModal" type="button" class="text-slate-400 hover:text-slate-700 text-xl font-bold px-2 py-1 rounded-lg">
+          ✕
+        </button>
+      </div>
+
+      <h3 class="text-lg font-extrabold text-slate-900 mt-3">
+        未知の火成岩サンプルを再現しよう！
+      </h3>
+      <p class="text-xs sm:text-sm text-slate-700 mt-2 leading-relaxed">
+        地質調査で次のような特徴をもつ火成岩が見つかりました。2つのスライダーを動かして、同じ条件の岩石をつくり出しましょう。
+      </p>
+      <ul class="mt-3 space-y-1.5 text-xs sm:text-sm font-bold text-slate-800 bg-purple-50 border border-purple-200 rounded-xl p-3.5">
+        <li>・観察ポイント①：大きな結晶と細かい粒（石基）がまじる「斑状組織」である</li>
+        <li>・観察ポイント②：白っぽくも真っ黒でもない「中間（灰色っぽい）」の色合いである</li>
+      </ul>
+
+      <div class="mt-4 flex justify-end">
+        <button id="btnStartMysteryChallenge" type="button" class="bg-purple-600 hover:bg-purple-500 text-white font-extrabold text-xs sm:text-sm px-4 py-2.5 rounded-xl shadow transition">
+          実験して再現する →
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ==========================================
+    // 1. 鉱物データ＆6種類の火成岩データ
+    // ==========================================
+    const MINERALS = {
+      quartz: {
+        id: 'quartz',
+        name: 'セキエイ（石英）',
+        group: '無色鉱物',
+        colorHex: '#f8fafc',
+        borderHex: '#94a3b8',
+        desc: '無色や白色でガラスのような光沢があり、決まった割れ方（へき開）がなく不規則な曲面で割れます。'
+      },
+      feldspar: {
+        id: 'feldspar',
+        name: 'チョウセキ（長石）',
+        group: '無色鉱物',
+        colorHex: '#f5ebe0',
+        borderHex: '#b08968',
+        desc: '白色やうすい桃色などを帯び、平らな面でパキッと割れやすい特徴をもつ代表的な無色鉱物です。'
+      },
+      biotite: {
+        id: 'biotite',
+        name: 'クロウンモ（黒雲母）',
+        group: '有色鉱物',
+        colorHex: '#27272a',
+        borderHex: '#09090b',
+        desc: '黒色〜濃い褐色で、六角形のうすい板状をしており、一定の方向に紙やフィルムのようにうすくはがれます。'
+      },
+      hornblende: {
+        id: 'hornblende',
+        name: 'カクセンセキ（角閃石）',
+        group: '有色鉱物',
+        colorHex: '#1e293b',
+        borderHex: '#0f172a',
+        desc: '黒色〜濃い緑色で、細長い柱状の形になりやすく、光沢のある有色鉱物です。'
+      },
+      pyroxene: {
+        id: 'pyroxene',
+        name: 'キセキ（輝石）',
+        group: '有色鉱物',
+        colorHex: '#334155',
+        borderHex: '#0f172a',
+        desc: '黒色〜暗緑色で、短い柱状や粒状の形をすることが多い有色鉱物です。'
+      },
+      olivine: {
+        id: 'olivine',
+        name: 'カンランセキ（橄欖石）',
+        group: '有色鉱物',
+        colorHex: '#65a30d',
+        borderHex: '#3f6212',
+        desc: '黄緑色〜オリーブ色の粒状で、ガラスのような光沢をもつ有色鉱物です。玄武岩やはんれい岩に見られます。'
+      }
+    };
+
+    const ROCKS = {
+      rhyolite: {
+        id: 'rhyolite',
+        name: '流紋岩（りゅうもんがん）',
+        group: '火山岩',
+        isPlutonic: false,
+        texture: '斑状組織',
+        tone: '白っぽい色合い',
+        toneCategory: 'light',
+        coolingTarget: 15,
+        compTarget: 15,
+        minerals: ['quartz', 'feldspar', 'biotite'],
+        summary: '地表や火口付近でマグマが急に冷えてできた火山岩です。無色鉱物（セキエイ・チョウセキ）が多いため白っぽく、斑晶と細かい石基からなります。',
+        specimenImage: '流紋岩.JPG',
+        specimenCaption: '流紋岩の実物標本写真（白っぽい斑晶と細かい石基）',
+        specimenNote: '白〜灰白色の石基の中に、白っぽい長石や石英の斑晶が見られる火山岩です。'
+      },
+      andesite: {
+        id: 'andesite',
+        name: '安山岩（あんざんがん）',
+        group: '火山岩',
+        isPlutonic: false,
+        texture: '斑状組織',
+        tone: '中間（灰色っぽい）',
+        toneCategory: 'intermediate',
+        coolingTarget: 20,
+        compTarget: 50,
+        minerals: ['feldspar', 'hornblende', 'pyroxene', 'biotite'],
+        summary: '地表や火口付近で急に冷えてできた火山岩で、日本の火山に広く見られます。無色鉱物と有色鉱物がバランスよく含まれ、灰色っぽい色合いになります。',
+        specimenImage: '安山岩.JPG',
+        specimenCaption: '安山岩の実物標本写真（灰色の石基＋長石・有色鉱物の斑晶）',
+        specimenNote: '灰色〜暗灰色の石基の中に、白っぽい長石や黒っぽい有色鉱物の斑晶が混ざっています。'
+      },
+      basalt: {
+        id: 'basalt',
+        name: '玄武岩（げんぶがん）',
+        group: '火山岩',
+        isPlutonic: false,
+        texture: '斑状組織',
+        tone: '黒っぽい色合い',
+        toneCategory: 'dark',
+        coolingTarget: 15,
+        compTarget: 85,
+        minerals: ['pyroxene', 'olivine', 'feldspar'],
+        summary: '地表や火口付近で急に冷えてできた火山岩です。キセキやカンランセキなどの有色鉱物を多く含むため、全体的に黒っぽくなります。',
+        specimenImage: '玄武岩.JPG',
+        specimenCaption: '玄武岩の実物標本写真（黒っぽく緻密な石基）',
+        specimenNote: '有色鉱物を多く含むため全体的に黒っぽく、粒が非常に細かい緻密なつくりをしています。'
+      },
+      granite: {
+        id: 'granite',
+        name: '花こう岩（かこうがん）',
+        group: '深成岩',
+        isPlutonic: true,
+        texture: '等粒状組織',
+        tone: '白っぽい色合い',
+        toneCategory: 'light',
+        coolingTarget: 85,
+        compTarget: 15,
+        minerals: ['quartz', 'feldspar', 'biotite'],
+        summary: '地下深くでマグマがゆっくり冷えてできた深成岩です。無色鉱物（セキエイ・チョウセキ）が多く、結晶がどれも同じくらいの大きさに育った等粒状組織をもちます。',
+        specimenImage: '花崗岩.JPG',
+        specimenCaption: '花こう岩の実物標本写真（白っぽい粒と黒い粒の等粒状組織）',
+        specimenNote: '白っぽい粒（セキエイ・チョウセキ）が多く、黒い粒（クロウンモなど）が同じくらいの大きさで組み合っています。'
+      },
+      diorite: {
+        id: 'diorite',
+        name: 'せん緑岩（せんりょくがん）',
+        group: '深成岩',
+        isPlutonic: true,
+        texture: '等粒状組織',
+        tone: '中間（灰色っぽい）',
+        toneCategory: 'intermediate',
+        coolingTarget: 85,
+        compTarget: 50,
+        minerals: ['feldspar', 'hornblende', 'biotite'],
+        summary: '地下深くでゆっくり冷えてできた深成岩で、無色鉱物と有色鉱物がほぼ同じくらいの割合で含まれます。結晶がそろった等粒状組織で、全体は灰色っぽく見えます。',
+        specimenImage: '閃緑岩.JPG',
+        specimenCaption: 'せん緑岩の実物標本写真（白・黒の粒がほぼ同じ大きさで混ざる等粒状組織）',
+        specimenNote: '白い鉱物と黒い有色鉱物がほぼ同じくらいの割合で、粒ぞろいにぎっしり詰まっています。'
+      },
+      gabbro: {
+        id: 'gabbro',
+        name: 'はんれい岩（はんれいがん）',
+        group: '深成岩',
+        isPlutonic: true,
+        texture: '等粒状組織',
+        tone: '黒っぽい色合い',
+        toneCategory: 'dark',
+        coolingTarget: 85,
+        compTarget: 85,
+        minerals: ['pyroxene', 'olivine', 'feldspar'],
+        summary: '地下深くでマグマがゆっくり冷えてできた深成岩です。有色鉱物を多く含むため黒っぽい色合いですが、ゆっくり冷えたので結晶は大きく育ち、等粒状組織になります。',
+        specimenImage: '斑糲岩.JPG',
+        specimenCaption: 'はんれい岩の実物標本写真（有色鉱物の大きな結晶からなる等粒状組織）',
+        specimenNote: '全体的に黒っぽい色合いですが、ゆっくり冷えた深成岩なので大きな結晶の面が光を反射して見えます。'
+      }
+    };
+
+    const ENCYCLOPEDIA_ORDER = [
+      'rhyolite',
+      'andesite',
+      'basalt',
+      'granite',
+      'diorite',
+      'gabbro'
+    ];
+
+    // ==========================================
+    // 2. ミッション＆チェックポイントクイズ定義
+    // ==========================================
+    const MISSIONS = [
+      {
+        id: 1,
+        title: '地下深くでマグマをゆっくり冷やして、結晶が大きく育った岩石をつくろう',
+        hint: 'ヒント：軸1「冷える場所」を右側の「地下深く（徐冷）」に合わせて、「マグマを冷やして岩石をつくる！」を押そう。',
+        checkCondition: (rock) => rock.isPlutonic === true,
+        quizzes: [
+          {
+            context: 'Mission 1 達成！地下深くでゆっくり冷える深成岩をつくり出しました。',
+            question: '地下深くでマグマがゆっくり冷えてできた岩石を何といい、結晶の粒が同じくらいの大きさにそろうつくりを何といいますか？',
+            options: [
+              '深成岩／等粒状組織',
+              '火山岩／斑状組織',
+              '深成岩／斑状組織',
+              '火山岩／等粒状組織'
+            ],
+            correctIndex: 0,
+            hintsByOption: {
+              1: 'ヒント：地下深くでゆっくり冷えるのは「深成岩」です。また、粒が同じくらいの大きさにそろうつくりは「等粒状組織」といいます。',
+              2: 'ヒント：深成岩は合っていますが、粒が同じくらいの大きさにそろうつくりは「斑状組織」ではなく「等粒状組織」です。',
+              3: 'ヒント：地表付近で急に冷えるのが「火山岩」です。今回は地下深くでゆっくり冷やしましたね。'
+            },
+            explanation: '地下深くでゆっくり冷えてできた岩石が「深成岩」、すべての結晶が同じくらいの大きさに育ったつくりが「等粒状組織」です。'
+          }
+        ]
+      },
+      {
+        id: 2,
+        title: '地表付近で急に冷やして、「斑晶」と「石基」からなる火山岩をつくろう',
+        hint: 'ヒント：軸1「冷える場所」を左側の「地表付近（急冷）」に合わせて、岩石をつくってみよう。',
+        checkCondition: (rock) => rock.isPlutonic === false,
+        quizzes: [
+          {
+            context: 'Mission 2 達成！地表付近で急に冷える火山岩をつくり出しました。',
+            question: '火山岩に見られる「大きな結晶」と、そのまわりを埋める「細かい粒やガラス質の部分」からなるつくりを何といいますか？',
+            options: [
+              '斑状組織（はんじょうそしき）',
+              '等粒状組織（とうりゅうじょうそしき）',
+              '葉理構造（ようりこうぞう）',
+              '層状組織（そうじょうそしき）'
+            ],
+            correctIndex: 0,
+            hintsByOption: {
+              1: 'ヒント：「等粒状組織」は粒の大きさがそろうつくりです。大きな結晶と細かい粒が混ざる火山岩のつくりを選びましょう。',
+              2: 'ヒント：火山岩のルーペ観察で確かめた「斑晶」と「石基」からなるつくりの名称を思い出そう。',
+              3: 'ヒント：地層のしま模様ではありません。大きな結晶が点在する特徴を表す言葉を選びましょう。'
+            },
+            explanation: '火山岩は、地下で育った大きな結晶「斑晶」と、地表付近で急に冷えた細かい部分「石基」からなる「斑状組織」を示します。'
+          }
+        ]
+      },
+      {
+        id: 3,
+        title: '冷え方を変えずに「マグマの成分」だけを変えて、岩石の色合いを変化させよう',
+        hint: 'ヒント：軸1はそのままにして、軸2「マグマの成分」を左右に動かし、別の色合いの岩石をつくってみよう。',
+        checkCondition: (rock) => rock.toneCategory === 'dark',
+        quizzes: [
+          {
+            context: 'Mission 3 達成！冷え方ではなく「マグマの成分」によって色合いが変わることを確かめました。',
+            question: '火成岩の色合いが「白っぽくなる」か「黒っぽくなる」かを直接決めるのは、主に何の割合ですか？',
+            options: [
+              '無色鉱物と有色鉱物の割合',
+              'マグマが冷え固まるまでの時間',
+              'マグマが冷えた場所の深さ',
+              '岩石を削ったときの薄さ'
+            ],
+            correctIndex: 0,
+            hintsByOption: {
+              1: 'ヒント：冷える時間（軸1）を変えると結晶の大きさやつくりが変わります。色合いを決めるのは軸2の「何」の割合でしょうか？',
+              2: 'ヒント：地下深くでも白っぽい花こう岩と黒っぽいはんれい岩の両方があります。深さではなく成分に注目しよう。',
+              3: 'ヒント：薄片の薄さは顕微鏡観察の条件です。岩石そのものの色合いを決める要因を選びましょう。'
+            },
+            explanation: '岩石の色合いは「無色鉱物（セキエイ・チョウセキ）と有色鉱物の割合」で決まります。冷え方（軸1）と成分（軸2）は別の要因です。'
+          }
+        ]
+      },
+      {
+        id: 4,
+        title: '観察メモをもとに、「斑状組織」で「中間（灰色っぽい）」の岩石を再現しよう',
+        hint: 'ヒント：上の「謎の岩石サンプルを見る」を押して観察メモを確認し、条件に合う岩石をつくろう（安山岩）。',
+        checkCondition: (rock) => rock.id === 'andesite',
+        quizzes: [
+          {
+            context: 'Mission 4 達成！観察データから岩石の成り立ちを逆算できました！',
+            question: '「等粒状組織」で「中間（灰色っぽい）色」の深成岩である「せん緑岩」と、マグマの成分がほぼ同じ（中間の色）で、冷え方だけが異なる火山岩は何ですか？',
+            options: [
+              '安山岩（あんざんがん）',
+              '流紋岩（りゅうもんがん）',
+              '花こう岩（かこうがん）',
+              'はんれい岩（はんれいがん）'
+            ],
+            correctIndex: 0,
+            hintsByOption: {
+              1: 'ヒント：流紋岩は「白っぽい」成分の火山岩です。中間の色合いをもつ火山岩を選びましょう。',
+              2: 'ヒント：花こう岩は白っぽい「深成岩」です。今回は「火山岩」を選びましょう。',
+              3: 'ヒント：はんれい岩は黒っぽい「深成岩」です。中間の色合いの「火山岩」を探そう。'
+            },
+            explanation: 'せん緑岩（深成岩）と安山岩（火山岩）は、どちらも無色鉱物と有色鉱物がバランスよく含まれる「中間」の成分のマグマからできます。違いは冷えた場所と冷え方だけです。'
+          }
+        ]
+      },
+      {
+        id: 5,
+        isQuizOnly: true,
+        title: '【総まとめ】火成岩のでき方・分類・鉱物の理解度チェック（全10問）',
+        hint: 'ヒント：「Mission 5：総まとめ10問クイズに挑戦！」ボタンを押そう。間違えてもヒントが出るので、全問正解を目指そう！',
+        checkCondition: () => false,
+        quizzes: [
+          {
+            context: '第1問／10問｜火成岩の大きな分類（軸1：冷える場所）',
+            question: 'マグマが冷え固まってできた岩石（火成岩）のうち、地表や火口付近で急に冷えてできたものを何といいますか？',
+            options: [
+              '火山岩（かざんがん）',
+              '深成岩（しんせいがん）',
+              '堆積岩（たいせきがん）',
+              '変成岩（へんせいがん）'
+            ],
+            correctIndex: 0,
+            hintsByOption: {
+              1: 'ヒント：「深成岩」は地下の深いところでゆっくり冷えてできた岩石です。地表や火口付近で急に冷えたグループを選びましょう。',
+              2: 'ヒント：「堆積岩」はれき・砂・泥などが積もってできた岩石で、マグマが冷え固まった火成岩ではありません。',
+              3: 'ヒント：「変成岩」は既存の岩石が熱や圧力で性質を変えてできた岩石です。マグマが地表付近で急に冷えたものを思い出そう。'
+            },
+            explanation: 'マグマが冷え固まった「火成岩」は、冷える場所と速さによって、地表付近で急に冷える「火山岩」と、地下深くでゆっくり冷える「深成岩」に分けられます。'
+          },
+          {
+            context: '第2問／10問｜火山岩のつくり（斑状組織）',
+            question: '火山岩のルーペ観察で見られる、大きな結晶と、そのまわりを埋める細かい粒やガラス質の部分からなるつくりを何といいますか？',
+            options: [
+              '斑状組織（はんじょうそしき）',
+              '等粒状組織（とうりゅうじょうそしき）',
+              '層状組織（そうじょうそしき）',
+              '結晶組織（けっしょうそしき）'
+            ],
+            correctIndex: 0,
+            hintsByOption: {
+              1: 'ヒント：「等粒状組織」は、すべての粒が同じくらいの大きさにそろう深成岩のつくりです。大小の粒がまじるつくりを選びましょう。',
+              2: 'ヒント：地層のしま模様ではありません。大きな結晶が点在する特徴を表す名称を選びましょう。',
+              3: 'ヒント：火山岩特有の「大きな結晶＋細かい粒」からなるつくりの名称を思い出そう。'
+            },
+            explanation: '火山岩は、地下である程度育った大きな結晶（斑晶）と、地表付近で急に冷えて固まった細かい部分（石基）からなる「斑状組織」を示します。'
+          },
+          {
+            context: '第3問／10問｜斑状組織の部分の名称',
+            question: '火山岩（斑状組織）の中で、地下にいる間にゆっくり成長して大きくなった結晶のことを何といいますか？',
+            options: [
+              '斑晶（はんしょう）',
+              '石基（せっき）',
+              '無色鉱物（むしょくこうぶつ）',
+              'マグマ溜まり'
+            ],
+            correctIndex: 0,
+            hintsByOption: {
+              1: 'ヒント：「石基」は、地表付近で急に冷えて固まったまわりの細かい粒やガラス質の部分です。その中に浮かぶ大きな結晶を選びましょう。',
+              2: 'ヒント：「無色鉱物」は白っぽい鉱物のグループ名です。大きさによるつくりの名称（斑晶・石基）を思い出そう。',
+              3: 'ヒント：「マグマ溜まり」は地下にマグマがたまっている場所のことです。岩石の中の大きな結晶の名前を選びましょう。'
+            },
+            explanation: '斑状組織は、先に成長した大きな結晶「斑晶」と、あとから急に固まったまわりの「石基」の2つの部分からできています。'
+          },
+          {
+            context: '第4問／10問｜深成岩のつくりと理由',
+            question: '花こう岩などの深成岩が「等粒状組織」になる理由として、最も適切なものはどれですか？',
+            options: [
+              '地下深くでマグマがゆっくり冷えるため、結晶が成長する時間が十分にあり粒がそろうから',
+              '地表付近でマグマが急に冷えるため、すべての鉱物が一瞬で同じ大きさに固まるから',
+              '無色鉱物ばかりを含んでいて、有色鉱物がまったく含まれないから',
+              '地下深くの強い圧力によって、細かい粒どうしがくっついて1つの粒になるから'
+            ],
+            correctIndex: 0,
+            hintsByOption: {
+              1: 'ヒント：急に冷えると結晶が大きく育つ時間が少なく、細かい「石基」ができやすくなります。深成岩がどこで・どのように冷えたかを思い出そう。',
+              2: 'ヒント：黒っぽい深成岩（はんれい岩）も等粒状組織になります。粒ぞろいになるのは冷え方（軸1）によるものです。',
+              3: 'ヒント：結晶が育つには、ゆっくり冷えるための「時間」が重要です。'
+            },
+            explanation: '深成岩は地下深くでゆっくり冷えるため、鉱物の結晶が成長する時間が十分にあり、粒が同じくらいの大きさにそろった等粒状組織になります。'
+          },
+          {
+            context: '第5問／10問｜無色鉱物と有色鉱物の区別',
+            question: '次の鉱物のうち、白っぽく見える「無色鉱物」に分類されるものはどれですか？',
+            options: [
+              'セキエイ（石英）',
+              'クロウンモ（黒雲母）',
+              'カクセンセキ（角閃石）',
+              'カンランセキ（橄欖石）'
+            ],
+            correctIndex: 0,
+            hintsByOption: {
+              1: 'ヒント：クロウンモは黒色〜濃い褐色の板状の鉱物なので「有色鉱物」です。無色または白色の鉱物は「セキエイ」と「チョウセキ」です。',
+              2: 'ヒント：カクセンセキは濃い緑色〜黒色の細長い柱状の「有色鉱物」です。無色鉱物を選びましょう。',
+              3: 'ヒント：カンランセキは黄緑色の「有色鉱物」です。無色鉱物はセキエイとチョウセキの2種類です。'
+            },
+            explanation: '無色鉱物は「セキエイ（石英）」と「チョウセキ（長石）」の2種類です。クロウンモ・カクセンセキ・キセキ・カンランセキは有色鉱物です。'
+          },
+          {
+            context: '第6問／10問｜鉱物の見た目と割れ方の特徴',
+            question: '黒色〜濃い褐色で、六角形の板状をしており、うすくはがれるように割れる特徴をもつ有色鉱物は何ですか？',
+            options: [
+              'クロウンモ（黒雲母）',
+              'チョウセキ（長石）',
+              'セキエイ（石英）',
+              'カンランセキ（橄欖石）'
+            ],
+            correctIndex: 0,
+            hintsByOption: {
+              1: 'ヒント：チョウセキは白色やうすい桃色の無色鉱物です。黒色〜濃い褐色でうすくはがれる鉱物を選びましょう。',
+              2: 'ヒント：セキエイは無色・透明でガラスのような光沢があり、不規則な曲面で割れます。',
+              3: 'ヒント：カンランセキは黄緑色の粒状の鉱物です。うすくはがれる板状の鉱物の名前を思い出そう。'
+            },
+            explanation: 'クロウンモ（黒雲母）は黒色〜濃い褐色の有色鉱物で、一定の方向にうすくはがれる特徴をもっています。'
+          },
+          {
+            context: '第7問／10問｜岩石の色合いを決める仕組み（軸2）',
+            question: '玄武岩やはんれい岩が全体的に黒っぽく見える理由として、正しいものはどれですか？',
+            options: [
+              'キセキやカンランセキなどの有色鉱物を多く含んでいるから',
+              '地表付近で急に冷え固まったため、光を通さなくなったから',
+              '地下深くでゆっくり冷えたため、結晶が黒く変色したから',
+              'セキエイやチョウセキなどの無色鉱物を多く含んでいるから'
+            ],
+            correctIndex: 0,
+            hintsByOption: {
+              1: 'ヒント：同じ火山岩でも流紋岩は白っぽくなります。冷え方ではなく「含まれる鉱物の割合」が理由です。',
+              2: 'ヒント：同じ深成岩でも花こう岩は白っぽくなります。色合いを決めるのは軸2の成分です。',
+              3: 'ヒント：無色鉱物が多いと岩石は白っぽくなります。黒っぽくなるのはどの鉱物が多いときでしょうか？'
+            },
+            explanation: '火成岩の色合いは「無色鉱物と有色鉱物の割合」で決まります。有色鉱物が多いと黒っぽく、無色鉱物が多いと白っぽくなります。'
+          },
+          {
+            context: '第8問／10問｜6種類の火成岩の分類（白っぽい深成岩）',
+            question: '無色鉱物（セキエイ・チョウセキ）を多く含む白っぽいマグマが、地下深くでゆっくり冷えてできた深成岩は何ですか？',
+            options: [
+              '花こう岩（かこうがん）',
+              '流紋岩（りゅうもんがん）',
+              'はんれい岩（はんれいがん）',
+              '安山岩（あんざんがん）'
+            ],
+            correctIndex: 0,
+            hintsByOption: {
+              1: 'ヒント：流紋岩は白っぽい成分ですが、地表付近で急に冷えた「火山岩」です。白っぽい「深成岩」を選びましょう。',
+              2: 'ヒント：はんれい岩は「深成岩」ですが、黒っぽい岩石です。白っぽい深成岩を選びましょう。',
+              3: 'ヒント：安山岩は中間（灰色っぽい）色の「火山岩」です。「白っぽい」×「深成岩」を探そう。'
+            },
+            explanation: '「白っぽい（無色鉱物が多い）」×「深成岩（地下深くで徐冷）」の岩石が花こう岩です。'
+          },
+          {
+            context: '第9問／10問｜6種類の火成岩の分類（黒っぽい火山岩）',
+            question: '有色鉱物を多く含む黒っぽいマグマが、地表付近で急に冷えてできた火山岩は何ですか？',
+            options: [
+              '玄武岩（げんぶがん）',
+              'はんれい岩（はんれいがん）',
+              '流紋岩（りゅうもんがん）',
+              'せん緑岩（せんりょくがん）'
+            ],
+            correctIndex: 0,
+            hintsByOption: {
+              1: 'ヒント：はんれい岩は黒っぽい成分ですが、地下深くでゆっくり冷えた「深成岩」です。黒っぽい「火山岩」を選びましょう。',
+              2: 'ヒント：流紋岩は「火山岩」ですが、白っぽい岩石です。黒っぽい火山岩を選びましょう。',
+              3: 'ヒント：せん緑岩は中間（灰色っぽい）色の「深成岩」です。「黒っぽい」×「火山岩」を探そう。'
+            },
+            explanation: '「黒っぽい（有色鉱物が多い）」×「火山岩（地表付近で急冷）」の岩石が玄武岩です。'
+          },
+          {
+            context: '第10問／10問｜観察データからの総合推理',
+            question: 'ある岩石をルーペで観察したところ、「同じくらいの大きさの結晶が組み合っており、全体の色は中間（灰色っぽい）」でした。この岩石は何ですか？',
+            options: [
+              'せん緑岩（せんりょくがん）',
+              '安山岩（あんざんがん）',
+              '花こう岩（かこうがん）',
+              '玄武岩（げんぶがん）'
+            ],
+            correctIndex: 0,
+            hintsByOption: {
+              1: 'ヒント：安山岩は中間色ですが、斑状組織の「火山岩」です。「同じくらいの大きさの結晶」なので深成岩を選びましょう。',
+              2: 'ヒント：花こう岩は深成岩ですが、色が「白っぽい」岩石です。中間色の深成岩を選びましょう。',
+              3: 'ヒント：玄武岩は黒っぽい「火山岩」です。深成岩かつ中間色の岩石を探そう。'
+            },
+            explanation: '「同じくらいの大きさの結晶」から深成岩、「全体の色が中間」から無色鉱物と有色鉱物がバランスよい成分だとわかり、「せん緑岩」と判定できます。'
+          }
+        ]
+      }
+    ];
+
+    // ==========================================
+    // 3. アプリ状態＆DOM参照
+    // ==========================================
+    const state = {
+      cooling: 15,         // 0〜100（0: 地表付近・急冷, 100: 地下深く・徐冷）
+      composition: 20,     // 0〜100（0: 無色鉱物多め, 50: 中間, 100: 有色鉱物多め）
+      currentRock: ROCKS.rhyolite,
+      selectedMineralId: 'quartz',
+      activeView: 'loupe', // 'loupe' | 'specimen'
+      customSpecimenUrls: {},
+      discoveredRocks: new Set(['rhyolite']),
+      completedMissions: new Set(),
+      currentMissionIndex: 0,
+      activeQuizMission: null,
+      activeQuizQueue: [],
+      currentQuizIdx: 0,
+      loupeSpots: [],
+      animFrameId: null,
+      animPhase: 0
+    };
+
+    const el = {
+      coolingSlider: document.getElementById('coolingSlider'),
+      compositionSlider: document.getElementById('compositionSlider'),
+      coolingReadout: document.getElementById('coolingReadout'),
+      compositionReadout: document.getElementById('compositionReadout'),
+      coolingEffectNote: document.getElementById('coolingEffectNote'),
+      compositionEffectNote: document.getElementById('compositionEffectNote'),
+      depthBadge: document.getElementById('depthBadge'),
+      btnCoolMagma: document.getElementById('btnCoolMagma'),
+      btnResetLab: document.getElementById('btnResetLab'),
+      crossSectionCanvas: document.getElementById('crossSectionCanvas'),
+      loupeCanvas: document.getElementById('loupeCanvas'),
+      specimenImg: document.getElementById('specimenImg'),
+      specimenFallbackCanvas: document.getElementById('specimenFallbackCanvas'),
+      specimenUploadInput: document.getElementById('specimenUploadInput'),
+      rockGroupBadge: document.getElementById('rockGroupBadge'),
+      rockTextureBadge: document.getElementById('rockTextureBadge'),
+      rockToneBadge: document.getElementById('rockToneBadge'),
+      rockNameHeading: document.getElementById('rockNameHeading'),
+      rockStatusLabel: document.getElementById('rockStatusLabel'),
+      rockSummaryText: document.getElementById('rockSummaryText'),
+      rockMineralsTags: document.getElementById('rockMineralsTags'),
+
+      tabLoupe: document.getElementById('tabLoupe'),
+      tabSpecimen: document.getElementById('tabSpecimen'),
+      viewLoupe: document.getElementById('viewLoupe'),
+      viewSpecimen: document.getElementById('viewSpecimen'),
+
+      mineralNameTitle: document.getElementById('mineralNameTitle'),
+      mineralTypeTag: document.getElementById('mineralTypeTag'),
+      mineralDescText: document.getElementById('mineralDescText'),
+
+      specimenCaption: document.getElementById('specimenCaption'),
+      specimenObservationNote: document.getElementById('specimenObservationNote'),
+
+      activeMissionTag: document.getElementById('activeMissionTag'),
+      activeMissionTitle: document.getElementById('activeMissionTitle'),
+      activeMissionHint: document.getElementById('activeMissionHint'),
+      btnMysterySample: document.getElementById('btnMysterySample'),
+      btnStartFinalQuiz: document.getElementById('btnStartFinalQuiz'),
+      btnRetakeQuiz: document.getElementById('btnRetakeQuiz'),
+      btnOpenEncyclopedia: document.getElementById('btnOpenEncyclopedia'),
+      btnOpenMissionModal: document.getElementById('btnOpenMissionModal'),
+      missionProgressBadge: document.getElementById('missionProgressBadge'),
+      encyclopediaProgressBadge: document.getElementById('encyclopediaProgressBadge'),
+
+      toastBanner: document.getElementById('toastBanner'),
+
+      quizModal: document.getElementById('quizModal'),
+      btnCloseQuizModal: document.getElementById('btnCloseQuizModal'),
+      quizStepIndicator: document.getElementById('quizStepIndicator'),
+      quizModalHeader: document.getElementById('quizModalHeader'),
+      quizContextNote: document.getElementById('quizContextNote'),
+      quizQuestionText: document.getElementById('quizQuestionText'),
+      quizOptionsContainer: document.getElementById('quizOptionsContainer'),
+      quizFeedbackBox: document.getElementById('quizFeedbackBox'),
+      quizFeedbackTitle: document.getElementById('quizFeedbackTitle'),
+      quizFeedbackExplanation: document.getElementById('quizFeedbackExplanation'),
+      btnQuizNext: document.getElementById('btnQuizNext'),
+
+      encyclopediaModal: document.getElementById('encyclopediaModal'),
+      btnCloseEncyclopediaModal: document.getElementById('btnCloseEncyclopediaModal'),
+      encyclopediaGrid: document.getElementById('encyclopediaGrid'),
+
+      missionModal: document.getElementById('missionModal'),
+      btnCloseMissionModal: document.getElementById('btnCloseMissionModal'),
+      missionListContainer: document.getElementById('missionListContainer'),
+
+      mysteryModal: document.getElementById('mysteryModal'),
+      btnCloseMysteryModal: document.getElementById('btnCloseMysteryModal'),
+      btnStartMysteryChallenge: document.getElementById('btnStartMysteryChallenge')
+    };
+
+    // ==========================================
+    // 4. 岩石判定ロジック＆UI同期
+    // ==========================================
+    function determineRock(coolingVal, compVal) {
+      const isPlutonic = coolingVal >= 50;
+      let toneCategory = 'intermediate';
+      if (compVal < 34) {
+        toneCategory = 'light';
+      } else if (compVal > 66) {
+        toneCategory = 'dark';
+      }
+
+      if (isPlutonic) {
+        if (toneCategory === 'light') return ROCKS.granite;
+        if (toneCategory === 'dark') return ROCKS.gabbro;
+        return ROCKS.diorite;
+      } else {
+        if (toneCategory === 'light') return ROCKS.rhyolite;
+        if (toneCategory === 'dark') return ROCKS.basalt;
+        return ROCKS.andesite;
+      }
+    }
+
+    function syncControlReadouts() {
+      const c = state.cooling;
+      const comp = state.composition;
+
+      if (c < 50) {
+        el.coolingReadout.textContent = '地表付近（急冷・火山岩側）';
+        el.coolingReadout.className = 'text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-800';
+        el.coolingEffectNote.textContent = '急に冷えるため、大きな結晶に育つ時間が少なく、細かい粒やガラス質の「石基」が多くなります。';
+        el.depthBadge.textContent = '生成位置：地表〜火口付近（急冷）';
+        el.depthBadge.className = 'text-xs font-bold px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-800';
+      } else {
+        el.coolingReadout.textContent = '地下深く（徐冷・深成岩側）';
+        el.coolingReadout.className = 'text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-800';
+        el.coolingEffectNote.textContent = '地下深くでゆっくり冷えるため、結晶が大きく成長し、粒ぞろいの「等粒状組織」になりやすくなります。';
+        el.depthBadge.textContent = '生成位置：地下深く（徐冷）';
+        el.depthBadge.className = 'text-xs font-bold px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-800';
+      }
+
+      if (comp < 34) {
+        el.compositionReadout.textContent = '無色鉱物 多め（白っぽい）';
+        el.compositionReadout.className = 'text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-stone-200 text-slate-900';
+        el.compositionEffectNote.textContent = 'セキエイ・チョウセキなどの無色鉱物の割合が高く、全体的に白っぽい岩石になりやすい成分です。';
+      } else if (comp > 66) {
+        el.compositionReadout.textContent = '有色鉱物 多め（黒っぽい）';
+        el.compositionReadout.className = 'text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-slate-800 text-white';
+        el.compositionEffectNote.textContent = 'キセキ・カンランセキ・クロウンモなどの有色鉱物の割合が高く、黒っぽい岩石になりやすい成分です。';
+      } else {
+        el.compositionReadout.textContent = '中間（灰色っぽい）';
+        el.compositionReadout.className = 'text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-slate-200 text-slate-800';
+        el.compositionEffectNote.textContent = '無色鉱物と有色鉱物がほぼ同じくらいのバランスで含まれ、灰色っぽい色合いになりやすい成分です。';
+      }
+    }
+
+    function applyRockToDisplay(rock, markDiscovered = false) {
+      state.currentRock = rock;
+      if (markDiscovered) {
+        state.discoveredRocks.add(rock.id);
+      }
+
+      // 選択中の鉱物が現在の岩石に含まれていなければ先頭鉱物に合わせる
+      if (!rock.minerals.includes(state.selectedMineralId)) {
+        state.selectedMineralId = rock.minerals[0];
+      }
+
+      el.rockGroupBadge.textContent = rock.group;
+      el.rockGroupBadge.className = rock.isPlutonic
+        ? 'text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-800'
+        : 'text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-800';
+
+      el.rockTextureBadge.textContent = rock.texture;
+      el.rockToneBadge.textContent = rock.tone;
+      el.rockNameHeading.textContent = rock.name;
+      el.rockSummaryText.textContent = rock.summary;
+
+      // 実物標本写真表示更新
+      const imgSrc = state.customSpecimenUrls[rock.id] || rock.specimenImage;
+      el.specimenImg.classList.remove('hidden');
+      el.specimenFallbackCanvas.classList.add('hidden');
+      el.specimenImg.src = imgSrc;
+      el.specimenImg.alt = `${rock.name}の実物標本写真`;
+      el.specimenCaption.textContent = rock.specimenCaption;
+      el.specimenObservationNote.textContent = rock.specimenNote;
+
+      // 含まれる鉱物タグボタン
+      el.rockMineralsTags.innerHTML = '';
+      rock.minerals.forEach(mId => {
+        const m = MINERALS[mId];
+        if (!m) return;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        const active = state.selectedMineralId === mId;
+        btn.className = `text-xs font-bold px-2.5 py-1 rounded-lg border transition ${
+          active
+            ? 'bg-amber-500 text-white border-amber-600 shadow-xs'
+            : 'bg-slate-100 hover:bg-slate-200 text-slate-800 border-slate-300'
+        }`;
+        btn.textContent = `${m.name}（${m.group}）`;
+        btn.addEventListener('click', () => {
+          state.selectedMineralId = mId;
+          switchViewTab('loupe');
+          renderMineralDetailCard();
+          applyRockToDisplay(rock, false);
+        });
+        el.rockMineralsTags.appendChild(btn);
+      });
+
+      renderMineralDetailCard();
+      buildLoupeSpots();
+      drawLoupeCanvas();
+      updateMissionBanner();
+    }
+
+    function renderMineralDetailCard() {
+      const m = MINERALS[state.selectedMineralId] || MINERALS.quartz;
+      el.mineralNameTitle.textContent = m.name;
+      el.mineralTypeTag.textContent = m.group;
+      el.mineralTypeTag.className = m.group === '無色鉱物'
+        ? 'text-[11px] font-extrabold px-2 py-0.5 rounded bg-stone-100 border border-stone-300 text-slate-800'
+        : 'text-[11px] font-extrabold px-2 py-0.5 rounded bg-slate-800 border border-slate-900 text-white';
+      el.mineralDescText.textContent = m.desc;
+    }
+
+    function switchViewTab(mode) {
+      state.activeView = mode;
+      const tabs = [
+        { key: 'loupe', btn: el.tabLoupe, view: el.viewLoupe },
+        { key: 'specimen', btn: el.tabSpecimen, view: el.viewSpecimen }
+      ];
+
+      tabs.forEach(({ key, btn, view }) => {
+        const isActive = key === mode;
+        btn.className = isActive
+          ? 'py-2 px-2 rounded-lg text-xs sm:text-sm font-extrabold bg-white text-slate-900 shadow-sm transition'
+          : 'py-2 px-2 rounded-lg text-xs sm:text-sm font-bold text-slate-600 hover:text-slate-900 transition';
+        view.classList.toggle('hidden', !isActive);
+      });
+
+      requestAnimationFrame(() => {
+        resizeCanvases();
+        if (mode === 'loupe') {
+          drawLoupeCanvas();
+        } else if (mode === 'specimen' && !el.specimenFallbackCanvas.classList.contains('hidden')) {
+          drawSpecimenCanvas();
+        }
+      });
+    }
+
+    function resizeCanvases() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const canvases = [
+        el.crossSectionCanvas,
+        el.loupeCanvas,
+        el.specimenFallbackCanvas
+      ];
+
+      canvases.forEach(canvas => {
+        if (!canvas || !canvas.parentElement) return;
+        const rect = canvas.parentElement.getBoundingClientRect();
+        if (rect.width > 0 && rect.height > 0) {
+          const targetW = Math.round(rect.width * dpr);
+          const targetH = Math.round(rect.height * dpr);
+          if (canvas.width !== targetW || canvas.height !== targetH) {
+            canvas.width = targetW;
+            canvas.height = targetH;
+          }
+        }
+      });
+    }
+
+    function updateMissionBanner() {
+      el.encyclopediaProgressBadge.textContent = `${state.discoveredRocks.size} / 6`;
+      const completedCount = state.completedMissions.size;
+      const displayStep = Math.min(completedCount + 1, MISSIONS.length);
+      el.missionProgressBadge.textContent = `${displayStep}/${MISSIONS.length}`;
+
+      const nextIdx = MISSIONS.findIndex(m => !state.completedMissions.has(m.id));
+      state.currentMissionIndex = nextIdx === -1 ? MISSIONS.length - 1 : nextIdx;
+      const activeMission = MISSIONS[state.currentMissionIndex];
+
+      if (nextIdx === -1) {
+        el.activeMissionTag.textContent = 'ALL CLEAR';
+        el.activeMissionTag.className = 'shrink-0 bg-emerald-600 text-white text-xs font-bold px-2.5 py-1 rounded-lg';
+        el.activeMissionTitle.textContent = '全5ミッション達成！火成岩と鉱物のマスターです';
+        el.activeMissionHint.textContent = '引き続きスライダーで岩石をつくり比べたり、総まとめ10問クイズや岩石図鑑を活用しよう。';
+      } else {
+        el.activeMissionTag.textContent = `MISSION ${activeMission.id}`;
+        el.activeMissionTag.className = 'shrink-0 bg-blue-600 text-white text-xs font-bold px-2.5 py-1 rounded-lg';
+        el.activeMissionTitle.textContent = activeMission.title;
+        el.activeMissionHint.textContent = activeMission.hint;
+      }
+
+      el.btnMysterySample.classList.toggle('hidden', !(activeMission && activeMission.id === 4));
+      el.btnStartFinalQuiz.classList.toggle('hidden', !(activeMission && activeMission.id === 5));
+    }
+
+    function drawCrossSectionCanvas() {
+      const canvas = el.crossSectionCanvas;
+      if (!canvas || canvas.width === 0 || canvas.height === 0) return;
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width;
+      const h = canvas.height;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+      ctx.save();
+      ctx.clearRect(0, 0, w, h);
+
+      const skyH = h * 0.24;
+      // 空
+      const skyGrad = ctx.createLinearGradient(0, 0, 0, skyH);
+      skyGrad.addColorStop(0, '#bae6fd');
+      skyGrad.addColorStop(1, '#e0f2fe');
+      ctx.fillStyle = skyGrad;
+      ctx.fillRect(0, 0, w, skyH);
+
+      // 火山体
+      ctx.fillStyle = '#475569';
+      ctx.beginPath();
+      ctx.moveTo(0, skyH + h * 0.14);
+      ctx.lineTo(w * 0.34, skyH + h * 0.08);
+      ctx.lineTo(w * 0.46, skyH * 0.55);
+      ctx.lineTo(w * 0.54, skyH * 0.55);
+      ctx.lineTo(w * 0.68, skyH + h * 0.10);
+      ctx.lineTo(w, skyH + h * 0.14);
+      ctx.lineTo(w, h);
+      ctx.lineTo(0, h);
+      ctx.closePath();
+      ctx.fill();
+
+      // 地殻・地下層
+      const deepGrad = ctx.createLinearGradient(0, skyH + h * 0.14, 0, h);
+      deepGrad.addColorStop(0, '#334155');
+      deepGrad.addColorStop(0.55, '#1e293b');
+      deepGrad.addColorStop(1, '#0f172a');
+      ctx.fillStyle = deepGrad;
+      ctx.fillRect(0, skyH + h * 0.14, w, h - (skyH + h * 0.14));
+
+      // 深さガイドライン（地表付近 vs 地下深く）
+      const boundaryY = skyH + h * 0.44;
+      ctx.strokeStyle = 'rgba(255,255,255,0.25)';
+      ctx.setLineDash([5 * dpr, 5 * dpr]);
+      ctx.lineWidth = 1.2 * dpr;
+      ctx.beginPath();
+      ctx.moveTo(0, boundaryY);
+      ctx.lineTo(w, boundaryY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.fillStyle = 'rgba(255,255,255,0.75)';
+      ctx.font = `bold ${Math.round(10 * dpr)}px "Noto Sans JP", sans-serif`;
+      ctx.fillText('▲ 地表付近（急冷 → 火山岩）', 10 * dpr, boundaryY - 6 * dpr);
+      ctx.fillText('▼ 地下深く（徐冷 → 深成岩）', 10 * dpr, boundaryY + 14 * dpr);
+
+      // 火道とマグマだまりの描画
+      const t = state.cooling / 100; // 0: 地表付近, 1: 地下深く
+      const pulse = 0.88 + 0.12 * Math.sin(state.animPhase * 0.06);
+
+      // 火道（中央やや左）
+      ctx.fillStyle = '#ea580c';
+      ctx.beginPath();
+      ctx.moveTo(w * 0.47, skyH * 0.65);
+      ctx.lineTo(w * 0.53, skyH * 0.65);
+      ctx.lineTo(w * 0.56, h * 0.72);
+      ctx.lineTo(w * 0.44, h * 0.72);
+      ctx.closePath();
+      ctx.fill();
+
+      // マグマだまり
+      const chamberY = h * (0.42 + t * 0.36);
+      const chamberX = w * 0.52;
+      const rx = w * (0.11 + t * 0.05) * pulse;
+      const ry = h * (0.09 + t * 0.04) * pulse;
+
+      const magmaGrad = ctx.createRadialGradient(chamberX, chamberY, 2, chamberX, chamberY, Math.max(rx, ry));
+      magmaGrad.addColorStop(0, '#fde047');
+      magmaGrad.addColorStop(0.55, '#f97316');
+      magmaGrad.addColorStop(1, '#dc2626');
+      ctx.fillStyle = magmaGrad;
+      ctx.beginPath();
+      ctx.ellipse(chamberX, chamberY, rx, ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 生成位置マーカー
+      const markerX = t < 0.5 ? w * 0.50 : w * 0.52;
+      const markerY = t < 0.5 ? skyH + h * 0.09 : chamberY;
+
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2.5 * dpr;
+      ctx.beginPath();
+      ctx.arc(markerX, markerY, 11 * dpr, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.fillStyle = '#facc15';
+      ctx.beginPath();
+      ctx.arc(markerX, markerY, 5 * dpr, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    // ==========================================
+    // 7. Canvas描画②③④：ルーペ・実物標本・薄片スライド
+    // ==========================================
+    function seededNoise(seed) {
+      const x = Math.sin(seed * 12.9898 + 78.233) * 43758.5453;
+      return x - Math.floor(x);
+    }
+
+    function buildLoupeSpots() {
+      const rock = state.currentRock || ROCKS.rhyolite;
+      const minerals = rock.minerals && rock.minerals.length > 0 ? rock.minerals : ['quartz', 'feldspar'];
+      const spots = [];
+
+      // 中心付近に各鉱物を少なくとも1つ配置してタップしやすくする
+      minerals.forEach((mId, idx) => {
+        const angle = (idx / minerals.length) * Math.PI * 2 + 0.35;
+        const r = 0.14 + (idx % 2) * 0.08;
+        spots.push({
+          mineralId: mId,
+          nx: 0.5 + Math.cos(angle) * r,
+          ny: 0.5 + Math.sin(angle) * r,
+          nRadius: rock.isPlutonic ? 0.075 : (idx === 0 ? 0.082 : 0.055),
+          rotation: angle * 0.6,
+          sides: 5 + (idx % 3)
+        });
+      });
+
+      const totalCount = rock.isPlutonic ? 24 : 20;
+      for (let i = minerals.length; i < totalCount; i++) {
+        const mId = minerals[i % minerals.length];
+        const a = seededNoise(i * 3.1 + 1) * Math.PI * 2;
+        const dist = Math.sqrt(seededNoise(i * 7.7 + 2)) * 0.36;
+        const isPhenocryst = !rock.isPlutonic && i < minerals.length + 5;
+        const nRadius = rock.isPlutonic
+          ? 0.052 + seededNoise(i * 5.3) * 0.032
+          : (isPhenocryst ? 0.068 + seededNoise(i * 5.3) * 0.025 : 0.024 + seededNoise(i * 5.3) * 0.015);
+
+        spots.push({
+          mineralId: mId,
+          nx: 0.5 + Math.cos(a) * dist,
+          ny: 0.5 + Math.sin(a) * dist,
+          nRadius,
+          rotation: seededNoise(i * 9.1) * Math.PI * 2,
+          sides: 4 + (i % 4)
+        });
+      }
+
+      state.loupeSpots = spots;
+    }
+
+    function drawPolygon(ctx, cx, cy, radius, sides, rotation) {
+      ctx.beginPath();
+      for (let i = 0; i < sides; i++) {
+        const theta = rotation + (i / sides) * Math.PI * 2;
+        const px = cx + Math.cos(theta) * radius;
+        const py = cy + Math.sin(theta) * radius;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    }
+
+    function drawLoupeCanvas() {
+      const canvas = el.loupeCanvas;
+      if (!canvas || canvas.width === 0 || canvas.height === 0) return;
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width;
+      const h = canvas.height;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const rock = state.currentRock || ROCKS.rhyolite;
+
+      ctx.save();
+      ctx.clearRect(0, 0, w, h);
+
+      const cx = w * 0.5;
+      const cy = h * 0.5;
+      const lensRadius = Math.min(w, h) * 0.42;
+
+      // ルーペ視野のクリップ
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, lensRadius, 0, Math.PI * 2);
+      ctx.clip();
+
+      // 地肌（火山岩は石基色、深成岩は落ち着いた暗色背景）
+      let bgHex = '#475569';
+      if (!rock.isPlutonic) {
+        if (rock.toneCategory === 'light') bgHex = '#d6d3d1';
+        else if (rock.toneCategory === 'dark') bgHex = '#18181b';
+        else bgHex = '#71717a';
+      } else {
+        bgHex = '#1e293b';
+      }
+      ctx.fillStyle = bgHex;
+      ctx.fillRect(cx - lensRadius, cy - lensRadius, lensRadius * 2, lensRadius * 2);
+
+      // 火山岩の細かい石基粒を描画
+      if (!rock.isPlutonic) {
+        for (let i = 0; i < 180; i++) {
+          const px = cx + (seededNoise(i * 11.3 + 4) - 0.5) * lensRadius * 1.9;
+          const py = cy + (seededNoise(i * 17.9 + 8) - 0.5) * lensRadius * 1.9;
+          const r = (1.2 + seededNoise(i * 2.7) * 2.2) * dpr;
+          ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.16)' : 'rgba(15,23,42,0.22)';
+          ctx.beginPath();
+          ctx.arc(px, py, r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // 鉱物結晶（または斑晶）を描画
+      state.loupeSpots.forEach(spot => {
+        const m = MINERALS[spot.mineralId] || MINERALS.quartz;
+        const sx = cx + (spot.nx - 0.5) * lensRadius * 1.85;
+        const sy = cy + (spot.ny - 0.5) * lensRadius * 1.85;
+        const rad = spot.nRadius * lensRadius * 1.85;
+        const isSelected = spot.mineralId === state.selectedMineralId;
+
+        drawPolygon(ctx, sx, sy, rad, spot.sides, spot.rotation);
+        ctx.fillStyle = m.colorHex;
+        ctx.fill();
+        ctx.lineWidth = (isSelected ? 3 : 1.5) * dpr;
+        ctx.strokeStyle = isSelected ? '#f59e0b' : m.borderHex;
+        ctx.stroke();
+
+        if (isSelected) {
+          ctx.save();
+          ctx.strokeStyle = '#facc15';
+          ctx.lineWidth = 2 * dpr;
+          ctx.beginPath();
+          ctx.arc(sx, sy, rad + 4 * dpr, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+      });
+
+      ctx.restore();
+
+      // ルーペ枠リング
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.lineWidth = 5 * dpr;
+      ctx.beginPath();
+      ctx.arc(cx, cy, lensRadius, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // 左上ラベル
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
+      ctx.fillRect(10 * dpr, 10 * dpr, 150 * dpr, 24 * dpr);
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = `bold ${Math.round(11 * dpr)}px "Noto Sans JP", sans-serif`;
+      ctx.fillText(`組織：${rock.texture}`, 16 * dpr, 26 * dpr);
+
+      ctx.restore();
+    }
+
+    function handleLoupeTap(clientX, clientY) {
+      const canvas = el.loupeCanvas;
+      if (!canvas || state.loupeSpots.length === 0) return;
+      const rect = canvas.getBoundingClientRect();
+      const dpr = canvas.width / Math.max(rect.width, 1);
+      const x = (clientX - rect.left) * dpr;
+      const y = (clientY - rect.top) * dpr;
+
+      const cx = canvas.width * 0.5;
+      const cy = canvas.height * 0.5;
+      const lensRadius = Math.min(canvas.width, canvas.height) * 0.42;
+
+      let closest = null;
+      let bestDist = Infinity;
+
+      state.loupeSpots.forEach(spot => {
+        const sx = cx + (spot.nx - 0.5) * lensRadius * 1.85;
+        const sy = cy + (spot.ny - 0.5) * lensRadius * 1.85;
+        const dist = Math.hypot(x - sx, y - sy);
+        if (dist < bestDist) {
+          bestDist = dist;
+          closest = spot;
+        }
+      });
+
+      if (closest && bestDist <= lensRadius * 0.35) {
+        state.selectedMineralId = closest.mineralId;
+        renderMineralDetailCard();
+        applyRockToDisplay(state.currentRock, false);
+        const m = MINERALS[closest.mineralId];
+        if (m) showToast(`${m.name}（${m.group}）を選択しました`);
+      }
+    }
+
+    function drawSpecimenCanvas() {
+      const canvas = el.specimenFallbackCanvas;
+      if (!canvas || canvas.width === 0 || canvas.height === 0) return;
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width;
+      const h = canvas.height;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const rock = state.currentRock || ROCKS.rhyolite;
+
+      ctx.save();
+      ctx.clearRect(0, 0, w, h);
+
+      // 標本台座背景
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(0, 0, w, h);
+
+      // 岩石塊の輪郭
+      const padX = w * 0.14;
+      const padY = h * 0.14;
+      const rw = w - padX * 2;
+      const rh = h - padY * 2;
+
+      let baseFill = '#a8a29e';
+      if (rock.toneCategory === 'light') {
+        baseFill = rock.isPlutonic ? '#e7e5e4' : '#d6d3d1';
+      } else if (rock.toneCategory === 'dark') {
+        baseFill = rock.isPlutonic ? '#334155' : '#1e293b';
+      } else {
+        baseFill = rock.isPlutonic ? '#94a3b8' : '#64748b';
+      }
+
+      ctx.save();
+      ctx.beginPath();
+      const steps = 16;
+      for (let i = 0; i <= steps; i++) {
+        const ang = (i / steps) * Math.PI * 2;
+        const jitter = 0.92 + seededNoise(i * 4.7 + (rock.isPlutonic ? 10 : 20)) * 0.12;
+        const px = w * 0.5 + Math.cos(ang) * (rw * 0.5) * jitter;
+        const py = h * 0.5 + Math.sin(ang) * (rh * 0.5) * jitter;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fillStyle = baseFill;
+      ctx.fill();
+      ctx.lineWidth = 3 * dpr;
+      ctx.strokeStyle = '#94a3b8';
+      ctx.stroke();
+      ctx.clip();
+
+      // 結晶粒の描画（深成岩は大きめ均等、火山岩は細かい粒＋斑晶）
+      const grainCount = rock.isPlutonic ? 56 : 95;
+      for (let i = 0; i < grainCount; i++) {
+        const mId = rock.minerals[i % rock.minerals.length];
+        const m = MINERALS[mId] || MINERALS.quartz;
+        const gx = padX + seededNoise(i * 6.1 + 1) * rw;
+        const gy = padY + seededNoise(i * 8.3 + 2) * rh;
+        const isBig = rock.isPlutonic || (!rock.isPlutonic && i < 12);
+        const gr = (isBig ? (6 + seededNoise(i * 2.3) * 6) : (2 + seededNoise(i * 2.3) * 2.5)) * dpr;
+
+        drawPolygon(ctx, gx, gy, gr, 4 + (i % 3), seededNoise(i * 5.1) * Math.PI);
+        ctx.fillStyle = m.colorHex;
+        ctx.fill();
+        ctx.strokeStyle = m.borderHex;
+        ctx.lineWidth = 1 * dpr;
+        ctx.stroke();
+      }
+
+      ctx.restore();
+
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.8)';
+      ctx.fillRect(12 * dpr, 12 * dpr, 190 * dpr, 24 * dpr);
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = `bold ${Math.round(11 * dpr)}px "Noto Sans JP", sans-serif`;
+      ctx.fillText(`実物標本：${rock.name}`, 18 * dpr, 28 * dpr);
+
+      ctx.restore();
+    }
+
+    // ==========================================
+    // 8. ミッション達成判定＆クイズ出題
+    // ==========================================
+    function checkMissionCompletion(rock) {
+      if (state.completedMissions.size >= MISSIONS.length) return;
+      const mission = MISSIONS[state.currentMissionIndex];
+      if (!mission || mission.isQuizOnly || state.completedMissions.has(mission.id)) return;
+
+      if (typeof mission.checkCondition === 'function' && mission.checkCondition(rock)) {
+        state.completedMissions.add(mission.id);
+        updateMissionBanner();
+        openCheckpointQuiz(mission);
+      }
+    }
+
+    function openCheckpointQuiz(mission) {
+      state.activeQuizMission = mission;
+      state.activeQuizQueue = mission.quizzes;
+      state.currentQuizIdx = 0;
+      el.quizModalHeader.textContent = mission.id === 5
+        ? 'Mission 5：総まとめ理解度チェック（全10問）'
+        : `Mission ${mission.id}：観察のまとめクイズ`;
+      renderCurrentQuiz();
+      el.quizModal.classList.remove('hidden');
+    }
+
+    function renderCurrentQuiz() {
+      const q = state.activeQuizQueue[state.currentQuizIdx];
+      el.quizStepIndicator.textContent = `問題 ${state.currentQuizIdx + 1} / ${state.activeQuizQueue.length}`;
+      el.quizContextNote.textContent = q.context;
+      el.quizQuestionText.textContent = q.question;
+      el.quizFeedbackBox.classList.add('hidden');
+      el.btnQuizNext.classList.add('hidden');
+
+      el.quizOptionsContainer.innerHTML = '';
+      q.options.forEach((optText, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'w-full text-left p-3.5 rounded-xl border-2 border-slate-200 hover:border-blue-500 hover:bg-blue-50 font-bold text-sm text-slate-800 transition flex items-center gap-3';
+        btn.innerHTML = `
+          <span class="w-6 h-6 rounded-full bg-slate-100 text-slate-600 text-xs flex items-center justify-center shrink-0 font-extrabold">${idx + 1}</span>
+          <span>${optText}</span>
+        `;
+        btn.addEventListener('click', () => handleQuizAnswer(idx, btn));
+        el.quizOptionsContainer.appendChild(btn);
+      });
+    }
+
+    function handleQuizAnswer(selectedIdx, clickedBtn) {
+      const q = state.activeQuizQueue[state.currentQuizIdx];
+      const isCorrect = selectedIdx === q.correctIndex;
+      const buttons = el.quizOptionsContainer.querySelectorAll('button');
+
+      if (!isCorrect) {
+        // 不正解の場合：すぐに正解を明かさず、選んだ選択肢に応じたヒントを表示して再挑戦させる
+        clickedBtn.disabled = true;
+        clickedBtn.classList.remove('border-slate-200', 'hover:border-blue-500', 'hover:bg-blue-50');
+        clickedBtn.classList.add('border-amber-400', 'bg-amber-50/70', 'text-slate-500', 'opacity-75', 'cursor-not-allowed');
+
+        const customHint = (q.hintsByOption && q.hintsByOption[selectedIdx])
+          ? q.hintsByOption[selectedIdx]
+          : 'ヒント：ラボの「冷える場所」と「マグマの成分」の2つの軸を思い出し、別の選択肢を選んでみよう！';
+
+        el.quizFeedbackBox.classList.remove('hidden');
+        el.quizFeedbackBox.className = 'mt-4 p-3.5 rounded-xl border border-amber-300 bg-amber-50 text-sm';
+        el.quizFeedbackTitle.textContent = '△ おしい！ヒントを参考に、もう一度選び直してみよう';
+        el.quizFeedbackTitle.className = 'font-extrabold mb-1 text-amber-900';
+        el.quizFeedbackExplanation.textContent = customHint;
+        el.btnQuizNext.classList.add('hidden');
+        return;
+      }
+
+      // 正解の場合：全ボタンをロックして解説と「次へ」ボタンを表示
+      buttons.forEach((btn, idx) => {
+        btn.disabled = true;
+        btn.classList.remove('hover:border-blue-500', 'hover:bg-blue-50');
+        if (idx === q.correctIndex) {
+          btn.classList.remove('border-slate-200', 'border-amber-400', 'opacity-75');
+          btn.classList.add('border-emerald-500', 'bg-emerald-50', 'text-emerald-950');
+        } else {
+          btn.classList.add('opacity-50');
+        }
+      });
+
+      el.quizFeedbackBox.classList.remove('hidden');
+      el.quizFeedbackBox.className = 'mt-4 p-3.5 rounded-xl border border-emerald-300 bg-emerald-50 text-sm';
+      el.quizFeedbackTitle.textContent = '〇 正解！重要なポイントをしっかりおさえられました';
+      el.quizFeedbackTitle.className = 'font-extrabold mb-1 text-emerald-800';
+      el.quizFeedbackExplanation.textContent = q.explanation;
+
+      el.btnQuizNext.classList.remove('hidden');
+      if (state.currentQuizIdx + 1 < state.activeQuizQueue.length) {
+        el.btnQuizNext.textContent = `つぎの問題へ（残り ${state.activeQuizQueue.length - state.currentQuizIdx - 1} 問）→`;
+      } else if (state.activeQuizMission && state.activeQuizMission.id === 5) {
+        el.btnQuizNext.textContent = '全10問クリア！結果を確認してラボへ戻る →';
+      } else {
+        el.btnQuizNext.textContent = 'ラボに戻って次のミッションへ →';
+      }
+    }
+
+    // ==========================================
+    // 9. 図鑑＆ミッション一覧モーダル描画
+    // ==========================================
+    function renderEncyclopedia() {
+      el.encyclopediaGrid.innerHTML = ENCYCLOPEDIA_ORDER.map(rockId => {
+        const rock = ROCKS[rockId];
+        const found = state.discoveredRocks.has(rockId);
+        const thumbSrc = state.customSpecimenUrls[rock.id] || rock.specimenImage;
+        return `
+          <div data-rock-id="${rock.id}" class="encyclopedia-card cursor-pointer rounded-2xl border ${found ? 'border-slate-300 bg-white hover:border-blue-500' : 'border-slate-200 bg-slate-50 hover:border-slate-400'} p-3.5 transition flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between gap-2 mb-2">
+                <span class="text-[11px] font-extrabold px-2 py-0.5 rounded-full ${rock.isPlutonic ? 'bg-indigo-100 text-indigo-800' : 'bg-rose-100 text-rose-800'}">
+                  ${rock.group}・${rock.texture}
+                </span>
+                <span class="text-[11px] font-bold ${found ? 'text-emerald-700' : 'text-slate-400'}">
+                  ${found ? '★ 観察済み' : '未観察'}
+                </span>
+              </div>
+
+              <div class="rounded-xl overflow-hidden border border-slate-200 bg-white h-28 mb-2.5 flex items-center justify-center">
+                <img
+                  src="${thumbSrc}"
+                  alt="${rock.name}の実物標本写真"
+                  class="w-full h-full object-contain"
+                  onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"
+                />
+                <div style="display:none" class="w-full h-full bg-slate-100 items-center justify-center px-2 text-center">
+                  <span class="text-[11px] font-bold text-slate-600">${rock.group}（${rock.tone}）</span>
+                </div>
+              </div>
+
+              <h4 class="font-extrabold text-base text-slate-900">${rock.name}</h4>
+              <p class="text-xs font-bold text-slate-500 mt-0.5">色合い：${rock.tone}</p>
+              <p class="text-xs text-slate-600 mt-1.5 leading-relaxed">${rock.summary}</p>
+            </div>
+
+            <div class="mt-3 pt-2 border-t border-slate-100 text-xs font-extrabold text-blue-700">
+              この条件をラボにセットして観察する →
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      el.encyclopediaGrid.querySelectorAll('.encyclopedia-card').forEach(card => {
+        card.addEventListener('click', () => {
+          const rockId = card.getAttribute('data-rock-id');
+          const rock = ROCKS[rockId];
+          if (!rock) return;
+          state.cooling = rock.coolingTarget;
+          state.composition = rock.compTarget;
+          el.coolingSlider.value = String(state.cooling);
+          el.compositionSlider.value = String(state.composition);
+          syncControlReadouts();
+          applyRockToDisplay(rock, true);
+          el.encyclopediaModal.classList.add('hidden');
+          showToast(`${rock.name} の条件をセットしました`);
+        });
+      });
+    }
+
+    function renderMissionList() {
+      el.missionListContainer.innerHTML = MISSIONS.map((m, idx) => {
+        const isDone = state.completedMissions.has(m.id);
+        const isCurrent = idx === state.currentMissionIndex && !isDone;
+        return `
+          <div class="p-3.5 rounded-xl border ${isDone ? 'border-emerald-300 bg-emerald-50/60' : isCurrent ? 'border-blue-400 bg-blue-50' : 'border-slate-200 bg-white'}">
+            <div class="flex items-center justify-between mb-1">
+              <span class="text-xs font-extrabold px-2 py-0.5 rounded ${isDone ? 'bg-emerald-600 text-white' : 'bg-blue-600 text-white'}">
+                MISSION ${m.id}
+              </span>
+              <span class="text-xs font-bold ${isDone ? 'text-emerald-700' : 'text-slate-500'}">
+                ${isDone ? '★ 達成済み' : isCurrent ? '挑戦中' : '未達成'}
+              </span>
+            </div>
+            <p class="font-bold text-sm text-slate-900 mt-1">${m.title}</p>
+            <p class="text-xs text-slate-600 mt-1">${m.hint}</p>
+            ${(isDone || m.isQuizOnly) ? `
+              <button type="button" data-retest-idx="${idx}" class="retest-quiz-btn mt-2 text-xs font-bold text-blue-700 hover:underline">
+                ${m.isQuizOnly ? '総まとめ10問クイズに挑戦する →' : 'このミッションのクイズをもう一度解く →'}
+              </button>
+            ` : ''}
+          </div>
+        `;
+      }).join('');
+
+      el.missionListContainer.querySelectorAll('.retest-quiz-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const idx = Number(btn.getAttribute('data-retest-idx'));
+          el.missionModal.classList.add('hidden');
+          openCheckpointQuiz(MISSIONS[idx]);
+        });
+      });
+    }
+
+    let toastTimer = null;
+    function showToast(message) {
+      el.toastBanner.textContent = message;
+      el.toastBanner.classList.remove('hidden');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.toastBanner.classList.add('hidden');
+      }, 2800);
+    }
+
+    // ==========================================
+    // 10. イベントリスナー登録＆初期化
+    // ==========================================
+    el.coolingSlider.addEventListener('input', (e) => {
+      state.cooling = Number(e.target.value);
+      syncControlReadouts();
+    });
+
+    el.compositionSlider.addEventListener('input', (e) => {
+      state.composition = Number(e.target.value);
+      syncControlReadouts();
+    });
+
+    el.btnCoolMagma.addEventListener('click', () => {
+      const rock = determineRock(state.cooling, state.composition);
+      applyRockToDisplay(rock, true);
+      showToast(`${rock.name}（${rock.group}・${rock.texture}）が生成されました！`);
+      checkMissionCompletion(rock);
+    });
+
+    el.btnResetLab.addEventListener('click', () => {
+      state.cooling = 15;
+      state.composition = 20;
+      el.coolingSlider.value = '15';
+      el.compositionSlider.value = '20';
+      syncControlReadouts();
+      applyRockToDisplay(ROCKS.rhyolite, false);
+      showToast('条件を初期状態にリセットしました');
+    });
+
+    el.tabLoupe.addEventListener('click', () => switchViewTab('loupe'));
+    el.tabSpecimen.addEventListener('click', () => switchViewTab('specimen'));
+
+    el.specimenImg.addEventListener('error', () => {
+      el.specimenImg.classList.add('hidden');
+      el.specimenFallbackCanvas.classList.remove('hidden');
+      resizeCanvases();
+      drawSpecimenCanvas();
+    });
+
+    el.specimenUploadInput.addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const objectUrl = URL.createObjectURL(file);
+      state.customSpecimenUrls[state.currentRock.id] = objectUrl;
+      el.specimenFallbackCanvas.classList.add('hidden');
+      el.specimenImg.classList.remove('hidden');
+      el.specimenImg.src = objectUrl;
+      showToast(`${state.currentRock.name} の標本写真を差し替えました`);
+      e.target.value = '';
+    });
+
+    el.loupeCanvas.addEventListener('click', (e) => {
+      handleLoupeTap(e.clientX, e.clientY);
+    });
+
+    // クイズモーダル開閉・次へ
+    el.btnCloseQuizModal.addEventListener('click', () => {
+      el.quizModal.classList.add('hidden');
+    });
+
+    el.btnQuizNext.addEventListener('click', () => {
+      if (state.currentQuizIdx + 1 < state.activeQuizQueue.length) {
+        state.currentQuizIdx++;
+        renderCurrentQuiz();
+      } else {
+        el.quizModal.classList.add('hidden');
+
+        if (state.activeQuizMission && state.activeQuizMission.id === 5) {
+          const firstClear = !state.completedMissions.has(5);
+          state.completedMissions.add(5);
+          if (firstClear) {
+            showToast('🎉 Mission 5 クリア！火成岩と鉱物のマスター認定です！');
+          }
+        }
+
+        const nextIdx = MISSIONS.findIndex(m => !state.completedMissions.has(m.id));
+        state.currentMissionIndex = nextIdx === -1 ? MISSIONS.length : nextIdx;
+        updateMissionBanner();
+
+        if (state.currentMissionIndex === 3) {
+          el.mysteryModal.classList.remove('hidden');
+        } else if (state.currentMissionIndex === 4) {
+          showToast('Mission 5 解放！緑のボタンから総まとめ10問クイズに挑戦しよう！');
+        }
+      }
+    });
+
+    el.btnStartFinalQuiz.addEventListener('click', () => {
+      const m5 = MISSIONS.find(m => m.id === 5);
+      if (m5) openCheckpointQuiz(m5);
+    });
+
+    // 図鑑モーダル開閉
+    el.btnOpenEncyclopedia.addEventListener('click', () => {
+      renderEncyclopedia();
+      el.encyclopediaModal.classList.remove('hidden');
+    });
+
+    el.btnCloseEncyclopediaModal.addEventListener('click', () => {
+      el.encyclopediaModal.classList.add('hidden');
+    });
+
+    // ミッション一覧モーダル開閉
+    el.btnOpenMissionModal.addEventListener('click', () => {
+      renderMissionList();
+      el.missionModal.classList.remove('hidden');
+    });
+
+    el.btnCloseMissionModal.addEventListener('click', () => {
+      el.missionModal.classList.add('hidden');
+    });
+
+    // 謎サンプルモーダル開閉
+    el.btnMysterySample.addEventListener('click', () => {
+      el.mysteryModal.classList.remove('hidden');
+    });
+
+    el.btnCloseMysteryModal.addEventListener('click', () => {
+      el.mysteryModal.classList.add('hidden');
+    });
+
+    el.btnStartMysteryChallenge.addEventListener('click', () => {
+      el.mysteryModal.classList.add('hidden');
+      showToast('2つのスライダーを動かして、条件に合う岩石をつくってみよう！');
+    });
+
+    // ウィンドウリサイズ対応
+    window.addEventListener('resize', () => {
+      resizeCanvases();
+      drawCrossSectionCanvas();
+      drawLoupeCanvas();
+      if (!el.specimenFallbackCanvas.classList.contains('hidden')) {
+        drawSpecimenCanvas();
+      }
+    });
+
+    function animateLoop() {
+      state.animPhase += 1;
+      drawCrossSectionCanvas();
+      state.animFrameId = requestAnimationFrame(animateLoop);
+    }
+
+    window.addEventListener('load', () => {
+      syncControlReadouts();
+      applyRockToDisplay(ROCKS.rhyolite, true);
+      resizeCanvases();
+      drawCrossSectionCanvas();
+      drawLoupeCanvas();
+      animateLoop();
+    });
+  </script>
+</body>
+</html>
